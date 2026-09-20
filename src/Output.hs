@@ -23,6 +23,8 @@ import Data.Text qualified as T
 import Data.Text.Lazy qualified as TL
 import Data.Text.Lazy.IO qualified as TL
 
+import GHC.IO.Encoding
+
 import System.Clock
 import System.Console.Haskeline
 import System.Console.Haskeline.History
@@ -85,8 +87,23 @@ instance MonadIO m => MonadOutput (ReaderT Output m) where
 
 startOutput :: OutputStyle -> Bool -> IO Output
 startOutput outStyle outUseColor = do
+    translit <- do
+        let tlit = TL.map $ \case
+                '‘' -> '`'
+                '’' -> '\''
+                c -> c
+        hGetEncoding stdout >>= \case
+            Just enc
+                | take 3 (textEncodingName enc) == "UTF" -> do
+                    return id
+                | otherwise -> do
+                    hSetEncoding stdout =<< mkTextEncoding (show enc <> "//TRANSLIT")
+                    return tlit
+            Nothing -> do
+                return tlit
+
     outState <- newMVar OutputState
-        { outPrint = TL.putStrLn
+        { outPrint = TL.putStrLn . translit
         , outHistory = emptyHistory
         , outLines = []
         , outErrLines = []
