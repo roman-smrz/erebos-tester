@@ -125,20 +125,33 @@ exprStatement = do
     finishOrContinuePartial off ref sexpr
   where
     finishOrContinuePartial :: Int -> Pos -> SomeExpr -> TestParser (Expr (TestBlock ()))
-    finishOrContinuePartial off ref (SomeExpr expr) = do
+    finishOrContinuePartial off ref sexpr = do
         optional (symbol ":" *> eol *> scn) >>= \case
-            Nothing -> unifyExpr off Proxy expr
-            Just _  -> continuePartial off ref expr
+            Nothing -> do
+                tvar <- newTypeVar
+                let stype = ExprTypeApp (ExprTypeConstr1 (Proxy :: Proxy TestBlock)) [ ExprTypeVar tvar ]
+                SomeExpr expr' <- unifySomeExpr off stype sexpr
+                resolveKnownTypeVars (ExprTypeVar tvar) >>= \case
+                    ( (ExprTypePrim (Proxy :: Proxy a)), _ ) -> do
+                        fmap IgnoreTestBlockResult <$> unifyExpr @(TestBlock a) off Proxy expr'
+                    ( _, _ ) -> do
+                        fmap IgnoreTestBlockResult <$> unifyExpr @(TestBlock DynamicType) off Proxy expr'
 
-    continuePartial :: ExprType a => Int -> Pos -> Expr a -> TestParser (Expr (TestBlock ()))
-    continuePartial off ref expr = do
-        (fun :: Expr (FunctionType (TestBlock ()))) <- unifyExpr off Proxy expr
+            Just _  -> do
+                continuePartial off ref sexpr
+
+    continuePartial :: Int -> Pos -> SomeExpr -> TestParser (Expr (TestBlock ()))
+    continuePartial off ref sexpr = do
+        avar <- newTypeVar
+        rvar <- newTypeVar
+        let stype = ExprTypeFunction (ExprTypeVar avar) (ExprTypeApp (ExprTypeConstr1 (Proxy :: Proxy TestBlock)) [ ExprTypeVar rvar ])
+        fun <- unifySomeExpr off stype sexpr
         indent <- L.indentGuard scn GT ref
         blockOf indent $ do
             coff <- stateOffset <$> getParserState
             sline <- getSourceLine
             args <- functionArguments (\poff _ e -> return ( poff, e )) (someExpr FunctionTerm) literal (\poff -> lookupVarExpr poff sline . VarName)
-            sexpr' <- applyFunctionArguments args (SomeExpr fun)
+            sexpr' <- applyFunctionArguments args fun
             finishOrContinuePartial coff indent sexpr'
 
 class (Typeable a, Typeable (ParamRep a)) => ParamType a where

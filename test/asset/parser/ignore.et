@@ -1,0 +1,9 @@
+test:
+    spawn as p
+    ignore from p
+    ignore from p matching /.*/
+    ignore from p:
+        matching /.*/
+    ignore:
+        from p:
+            matching /.*/

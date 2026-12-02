@@ -343,6 +343,7 @@ runStep = \case
         oid <- liftIO $ modifyMVar objIdVar (\x -> return ( x + 1, x ))
         obj <- createObject @TestRun @o (ObjectId oid) cargs
         tell [ toSomeObject obj ]
+        return obj
 
     Subnet name parent inner -> do
         withSubnet parent (Just name) $ runStep . inner

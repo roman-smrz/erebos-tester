@@ -22,6 +22,7 @@ test Parser:
     expect_load_failure using p of "function-fail" giving "parse-error"
     expect_load_success using p of "tags"
     expect_load_success using p of "type-annotation"
+    expect_load_success using p of "ignore"
 
 test ParseUtf8:
     spawn as p
