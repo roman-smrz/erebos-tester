@@ -326,11 +326,12 @@ filterTests TestFilter {..} LoadedModules {..} = do
             return $ filter (matches selected) allTests
 
 
-runBlock :: TestBlock () -> TestRun ()
+runBlock :: TestBlock a -> TestRun a
 runBlock EmptyTestBlock = return ()
 runBlock (TestBlockStep prev step) = runBlock prev >> runStep step
+runBlock (IgnoreTestBlockResult block) = void $ runBlock block
 
-runStep :: TestStep () -> TestRun ()
+runStep :: TestStep a -> TestRun a
 runStep = \case
     Scope block -> do
         ( x, objs ) <- censor (const []) $ listen $ catchError (Right <$> runBlock block) (return . Left)
@@ -486,13 +487,13 @@ tryMatch re (x:xs) | Right (Just (_, _, _, capture)) <- regexMatch re x = Just (
                    | otherwise = fmap (x:) <$> tryMatch re xs
 tryMatch _ [] = Nothing
 
-exprFailed :: Text -> CallStack -> Maybe ProcName -> TestRun ()
+exprFailed :: Text -> CallStack -> Maybe ProcName -> TestRun a
 exprFailed desc stack pname = do
     let prompt = maybe T.empty textProcName pname
     outLine (OutputMatchFail stack) (Just prompt) $ desc <> " failed"
     throwError Failed
 
-expect :: CallStack -> SourceLine -> Process -> Traced Regex -> Scientific -> [ TypedVarName Text ] -> ([ Text ] -> TestRun ()) -> TestRun ()
+expect :: CallStack -> SourceLine -> Process -> Traced Regex -> Scientific -> [ TypedVarName Text ] -> ([ Text ] -> TestRun a) -> TestRun a
 expect (CallStack cs) sline p (Traced trace re) etimeout tvars inner = do
     let stack = CallStack (( sline, trace ) : cs)
     timeout <- (etimeout *) <$> getCurrentTimeout

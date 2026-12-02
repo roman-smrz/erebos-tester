@@ -21,6 +21,7 @@ import Output
 import Process
 import Run.Monad
 import Script.Expr
+import Script.Expr.Class
 import Script.Object
 import Script.Shell
 
@@ -43,12 +44,17 @@ instance ExprType Tag where
 
 data TestBlock a where
     EmptyTestBlock :: TestBlock ()
-    TestBlockStep :: TestBlock () -> TestStep a -> TestBlock a
+    TestBlockStep :: TestBlock b -> TestStep a -> TestBlock a
+    IgnoreTestBlockResult :: TestBlock a -> TestBlock ()
+
+bappend :: TestBlock b -> TestBlock a -> TestBlock a
+bappend EmptyTestBlock block = block
+bappend block EmptyTestBlock = IgnoreTestBlockResult block
+bappend block (TestBlockStep block' step) = TestBlockStep (block `bappend` block') step
+bappend block (IgnoreTestBlockResult block') = IgnoreTestBlockResult (block `bappend` block')
 
 instance Semigroup (TestBlock ()) where
-    EmptyTestBlock <> block = block
-    block <> EmptyTestBlock = block
-    block <> TestBlockStep block' step = TestBlockStep (block <> block') step
+    (<>) = bappend
 
 instance Monoid (TestBlock ()) where
     mempty = EmptyTestBlock
@@ -71,8 +77,12 @@ data TestStep a where
     Wait :: TestStep ()
 
 instance ExprType a => ExprType (TestBlock a) where
-    textExprType _ = "TestBlock"
+    textExprType _ = "TestBlock (" <> textExprType @a Proxy <> ")"
     textExprValue _ = "<test-block>"
+    matchTypeConstructor _ = TypeDeconstructor1 Proxy Proxy
+
+instance ExprTypeConstr1 TestBlock where
+    textExprTypeConstr1 _ x = "TestBlock (" <> x <> ")"
 
 instance ExprType a => ExprType (TestStep a) where
     textExprType _ = "TestStep"
