@@ -44,8 +44,8 @@ newtype TypedVarName a = TypedVarName { fromTypedVarName :: VarName }
     deriving (Eq, Ord)
 
 instance ExprType a => ExprType (TypedVarName a) where
-    textExprType _ = "TypedVarName"
-    textExprValue = textVarName . fromTypedVarName
+    textExprTypeParen _ _ = "TypedVarName"
+    textExprValueParen _ = textVarName . fromTypedVarName
 
 
 newtype ModuleName = ModuleName [ Text ]
@@ -74,5 +74,5 @@ textSourceLine (SourceLine text) = text
 textSourceLine SourceLineBuiltin = "<builtin>"
 
 instance ExprType SourceLine where
-    textExprType _ = "SourceLine"
-    textExprValue = textSourceLine
+    textExprTypeParen _ _ = "SourceLine"
+    textExprValueParen _ = textSourceLine

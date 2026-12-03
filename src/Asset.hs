@@ -19,15 +19,15 @@ textAssetPath :: AssetPath -> Text
 textAssetPath (AssetPath path) = T.pack path
 
 instance ExprType Asset where
-    textExprType _ = "Asset"
-    textExprValue asset = "asset:" <> textAssetPath (assetPath asset)
+    textExprTypeParen _ _ = "Asset"
+    textExprValueParen _ asset = "asset:" <> textAssetPath (assetPath asset)
 
     recordMembers =
         [ ( "path", RecordSelector $ assetPath )
         ]
 
 instance ExprType AssetPath where
-    textExprType _ = "Filepath"
-    textExprValue = ("filepath:" <>) . textAssetPath
+    textExprTypeParen _ _ = "Filepath"
+    textExprValueParen p = textParen p . ("filepath:" <>) . textAssetPath
 
     exprExpansionConvTo = cast textAssetPath

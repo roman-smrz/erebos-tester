@@ -82,31 +82,31 @@ cmdArguments :: ShellCommand -> [ Text ]
 cmdArguments = catMaybes . map (\case ShellArgument x -> Just x; _ -> Nothing) . fromShellArguments . cmdExtArguments
 
 instance ExprType ShellScript where
-    textExprType _ = T.pack "ShellScript"
-    textExprValue _ = "<shell-script>"
+    textExprTypeParen _ _ = "ShellScript"
+    textExprValueParen _ _ = "<shell-script>"
 
 instance ExprType ShellStatement where
-    textExprType _ = T.pack "ShellStatement"
-    textExprValue _ = "<shell-statement>"
+    textExprTypeParen _ _ = "ShellStatement"
+    textExprValueParen _ _ = "<shell-statement>"
 
 instance ExprType ShellPipeline where
-    textExprType _ = T.pack "ShellPipeline"
-    textExprValue _ = "<shell-pipeline>"
+    textExprTypeParen _ _ = "ShellPipeline"
+    textExprValueParen _ _ = "<shell-pipeline>"
 
 instance ExprType ShellCommand where
-    textExprType _ = T.pack "ShellCommand"
-    textExprValue _ = "<shell-command>"
+    textExprTypeParen _ _ = "ShellCommand"
+    textExprValueParen _ _ = "<shell-command>"
 
 instance ExprType ShellArguments where
-    textExprType _ = T.pack "ShellArguments"
-    textExprValue _ = "<shell-arguments>"
+    textExprTypeParen _ _ = "ShellArguments"
+    textExprValueParen _ _ = "<shell-arguments>"
     exprExpansionConvFrom = shellExpansionTemplate
         (Just (ShellArguments . (: []) . ShellArgument))
         (Just (ShellArguments . map ShellArgument))
 
 instance ExprType ShellArgument where
-    textExprType _ = T.pack "ShellArgument"
-    textExprValue _ = "<shell-argument>"
+    textExprTypeParen _ _ = "ShellArgument"
+    textExprValueParen _ _ = "<shell-argument>"
     exprExpansionConvFrom = shellExpansionTemplate (Just ShellArgument) Nothing
 
 

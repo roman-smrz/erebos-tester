@@ -8,6 +8,7 @@ module Script.Expr (
 
     FunctionType, DynamicType,
     ExprType(..), SomeExpr(..),
+    textExprType, textExprValue,
     SomePrimType(..),
     TypeVar(..), SomeExprType(..), someExprType, textSomeExprType,
     renameTypeVar, renameVarInType,
@@ -282,14 +283,14 @@ evalSomeWith gdefs sexpr = runSimpleEval (evalSome sexpr) gdefs []
 data FunctionType a = FunctionType (CallStack -> FunctionArguments SomeVarValue -> a)
 
 instance ExprType a => ExprType (FunctionType a) where
-    textExprType _ = "function type"
-    textExprValue _ = "<function type>"
+    textExprTypeParen p _ = textParen p "function type"
+    textExprValueParen _ _ = "<function type>"
 
 data DynamicType = forall a. Typeable a => DynamicType a
 
 instance ExprType DynamicType where
-    textExprType _ = "ambiguous type"
-    textExprValue _ = "<dynamic type>"
+    textExprTypeParen p _ = textParen p "ambiguous type"
+    textExprValueParen _ _ = "<dynamic type>"
 
 
 data SomeExpr = forall a. ExprType a => SomeExpr (Expr a)
@@ -391,16 +392,18 @@ renameVarInType a b = go
 
 
 textSomeExprType :: SomeExprType -> Text
-textSomeExprType = go []
+textSomeExprType = go False
   where
-    go _ (ExprTypePrim p) = textExprType p
-    go (x : _) (ExprTypeConstr1 c) = textExprTypeConstr1 c x
-    go [] (ExprTypeConstr1 _) = "<incomplte type>"
+    go p (ExprTypePrim x) = textExprTypeParen p x
+    go p (ExprTypeConstr1 c) = textExprTypeConstr1 p c (const "")
     go _ (ExprTypeVar (TypeVar name)) = name
-    go _ (ExprTypeFunction _ r) = "function:" <> textSomeExprType r
+    go p (ExprTypeFunction _ r) = "function:" <> go p r
     go _ (ExprTypeArguments _) = "{…}"
-    go _ (ExprTypeApp c xs) = go (map textSomeExprType xs) c
-    go _ (ExprTypeForall (TypeVar name) ctype) = "∀" <> name <> "." <> go [] ctype
+    go p (ExprTypeApp (ExprTypeConstr1 c) (x : _)) = textExprTypeConstr1 p c (\p' -> go p' x)
+    go p (ExprTypeApp (ExprTypeConstr1 c) []) = textExprTypeConstr1 p c (const "")
+    go p (ExprTypeApp c []) = go p c
+    go p (ExprTypeApp c xs) = textParen p $ T.unwords (go True c : map (go True) xs)
+    go p (ExprTypeForall (TypeVar name) ctype) = textParen p $ "∀" <> name <> "." <> go False ctype
 
 data AsFunType a
     = forall b. (a ~ FunctionType b, ExprType b) => IsFunType
@@ -505,8 +508,8 @@ type EvalTrace = [ ( VarNameSelectors, SomeVarValue ) ]
 newtype CallStack = CallStack [ ( SourceLine, EvalTrace ) ]
 
 instance ExprType CallStack where
-    textExprType _ = T.pack "callstack"
-    textExprValue _ = T.pack "<callstack>"
+    textExprTypeParen _ _ = T.pack "callstack"
+    textExprValueParen _ _ = T.pack "<callstack>"
 
 gatherVars :: forall a m. MonadEval m => Expr a -> m EvalTrace
 gatherVars = fmap (uniqOn fst . sortOn fst) . helper
@@ -572,8 +575,8 @@ data Regex = RegexCompiled Text RE.Regex
            | RegexString Text
 
 instance ExprType Regex where
-    textExprType _ = T.pack "Regex"
-    textExprValue _ = T.pack "<regex>"
+    textExprTypeParen _ _ = T.pack "Regex"
+    textExprValueParen _ _ = T.pack "<regex>"
 
     exprExpansionConvFrom = listToMaybe $ catMaybes
         [ cast (RegexString)

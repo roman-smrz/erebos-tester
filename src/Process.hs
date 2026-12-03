@@ -66,8 +66,8 @@ instance Eq Process where
     (==) = (==) `on` procStdin
 
 instance ExprType Process where
-    textExprType _ = T.pack "Process"
-    textExprValue p = "<process:" <> textProcName (procName p) <> "#" <> textProcId (procId p) <> ">"
+    textExprTypeParen _ _ = T.pack "Process"
+    textExprValueParen _ p = "<process:" <> textProcName (procName p) <> "#" <> textProcId (procId p) <> ">"
 
     recordMembers = map (first T.pack)
         [ ( "node", RecordSelector $ procNode )
@@ -237,8 +237,8 @@ data IgnoreProcessOutput = IgnoreProcessOutput Process Int
 instance ObjectType TestRun IgnoreProcessOutput where
     type ConstructorArgs IgnoreProcessOutput = ( Process, Maybe Regex )
 
-    textObjectType _ _ = "IgnoreProcessOutput"
-    textObjectValue _ (IgnoreProcessOutput _ _) = "<IgnoreProcessOutput>"
+    textObjectType _ _ _ = "IgnoreProcessOutput"
+    textObjectValue _ _ (IgnoreProcessOutput _ _) = "<IgnoreProcessOutput>"
 
     createObject oid ( process@Process {..}, regex ) = do
         ( obj, flushed ) <- liftIO $ atomically $ do

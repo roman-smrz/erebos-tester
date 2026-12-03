@@ -19,15 +19,15 @@ class Typeable a => ObjectType m a where
     type ConstructorArgs a :: Type
     type ConstructorArgs a = ()
 
-    textObjectType :: proxy (m a) -> proxy a -> Text
-    textObjectValue :: proxy (m a) -> a -> Text
+    textObjectType :: Bool -> proxy (m a) -> proxy a -> Text
+    textObjectValue :: Bool -> proxy (m a) -> a -> Text
 
     createObject :: ObjectId -> ConstructorArgs a -> m (Object m a)
     destroyObject :: Object m a -> m ()
 
 instance (Typeable m, ObjectType m a) => ExprType (Object m a) where
-    textExprType _ = textObjectType (Proxy @(m a)) (Proxy @a)
-    textExprValue = textObjectValue (Proxy @(m a)) . objImpl
+    textExprTypeParen p _ = textObjectType p (Proxy @(m a)) (Proxy @a)
+    textExprValueParen p = textObjectValue p (Proxy @(m a)) . objImpl
 
 
 data Object m a = ObjectType m a => Object

@@ -32,15 +32,15 @@ data Test = Test
     }
 
 instance ExprType Test where
-    textExprType _ = "Test"
-    textExprValue _ = "<test>"
+    textExprTypeParen _ _ = "Test"
+    textExprValueParen _ _ = "<test>"
 
 data Tag = Tag ModuleName VarName
     deriving (Eq)
 
 instance ExprType Tag where
-    textExprType _ = "Tag"
-    textExprValue (Tag mname vname) = "<tag:" <> textModuleName mname <> "." <> textVarName vname <> ">"
+    textExprTypeParen _ _ = "Tag"
+    textExprValueParen _ (Tag mname vname) = "<tag:" <> textModuleName mname <> "." <> textVarName vname <> ">"
 
 data TestBlock a where
     EmptyTestBlock :: TestBlock ()
@@ -77,16 +77,16 @@ data TestStep a where
     Wait :: TestStep ()
 
 instance ExprType a => ExprType (TestBlock a) where
-    textExprType _ = "TestBlock (" <> textExprType @a Proxy <> ")"
-    textExprValue _ = "<test-block>"
+    textExprTypeParen p _ = textExprTypeConstr1 @TestBlock p Proxy (\p' -> textExprTypeParen @a p' Proxy)
+    textExprValueParen _ _ = "<test-block>"
     matchTypeConstructor _ = TypeDeconstructor1 Proxy Proxy
 
 instance ExprTypeConstr1 TestBlock where
-    textExprTypeConstr1 _ x = "TestBlock (" <> x <> ")"
+    textExprTypeConstr1 p _ x = textParen p $ "TestBlock" <> textWordSep (x True)
 
 instance ExprType a => ExprType (TestStep a) where
-    textExprType _ = "TestStep"
-    textExprValue _ = "<test-step>"
+    textExprTypeParen _ _ = "TestStep"
+    textExprValueParen _ _ = "<test-step>"
 
 
 data MultiplyTimeout = MultiplyTimeout Scientific
@@ -94,8 +94,8 @@ data MultiplyTimeout = MultiplyTimeout Scientific
 instance ObjectType TestRun MultiplyTimeout where
     type ConstructorArgs MultiplyTimeout = Scientific
 
-    textObjectType _ _ = "MultiplyTimeout"
-    textObjectValue _ (MultiplyTimeout x) = pack (show x) <> "@MultiplyTimeout"
+    textObjectType _ _ _ = "MultiplyTimeout"
+    textObjectValue _ _ (MultiplyTimeout x) = pack (show x) <> "@MultiplyTimeout"
 
     createObject oid timeout
         | timeout >= 0 = do

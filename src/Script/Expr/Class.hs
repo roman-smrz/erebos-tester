@@ -1,6 +1,8 @@
 module Script.Expr.Class (
     ExprType(..),
     ExprTypeConstr1(..),
+    textExprType, textExprValue,
+    textParen, textWordSep,
     TypeDeconstructor(..),
     RecordSelector(..),
     ExprListUnpacker(..),
@@ -16,8 +18,8 @@ import Data.Typeable
 import Data.Void
 
 class Typeable a => ExprType a where
-    textExprType :: proxy a -> Text
-    textExprValue :: a -> Text
+    textExprTypeParen :: Bool -> proxy a -> Text
+    textExprValueParen :: Bool -> a -> Text
 
     matchTypeConstructor :: proxy a -> TypeDeconstructor a
     matchTypeConstructor _ = NoTypeDeconstructor
@@ -38,7 +40,21 @@ class Typeable a => ExprType a where
     exprEnumerator _ = Nothing
 
 class (Typeable a, forall b. ExprType b => ExprType (a b)) => ExprTypeConstr1 (a :: Type -> Type) where
-    textExprTypeConstr1 :: proxy a -> Text -> Text
+    textExprTypeConstr1 :: Bool -> proxy a -> (Bool -> Text) -> Text
+
+textExprType :: ExprType a => proxy a -> Text
+textExprType = textExprTypeParen False
+
+textExprValue :: ExprType a => a -> Text
+textExprValue = textExprValueParen False
+
+textParen :: Bool -> Text -> Text
+textParen False x = x
+textParen True x = "(" <> x <> ")"
+
+textWordSep :: Text -> Text
+textWordSep t | T.null t = t
+              | otherwise = " " <> t
 
 data TypeDeconstructor a
     = NoTypeDeconstructor
@@ -53,12 +69,12 @@ data ExprEnumerator a = ExprEnumerator (a -> a -> [a]) (a -> a -> a -> [a])
 
 
 instance ExprType () where
-    textExprType _ = "Unit"
-    textExprValue () = "()"
+    textExprTypeParen _ _ = "Unit"
+    textExprValueParen _ () = "()"
 
 instance ExprType Integer where
-    textExprType _ = T.pack "Integer"
-    textExprValue x = T.pack (show x)
+    textExprTypeParen _ _ = "Integer"
+    textExprValueParen p x = textParen (p && x < 0) $ T.pack (show x)
 
     exprExpansionConvTo = listToMaybe $ catMaybes
         [ cast (T.pack . show :: Integer -> Text)
@@ -67,42 +83,42 @@ instance ExprType Integer where
     exprEnumerator _ = Just $ ExprEnumerator enumFromTo enumFromThenTo
 
 instance ExprType Scientific where
-    textExprType _ = T.pack "Number"
-    textExprValue x = T.pack (show x)
+    textExprTypeParen _ _ = "Number"
+    textExprValueParen p x = textParen (p && x < 0) $ T.pack (show x)
 
     exprExpansionConvTo = listToMaybe $ catMaybes
         [ cast (T.pack . show :: Scientific -> Text)
         ]
 
 instance ExprType Bool where
-    textExprType _ = T.pack "Bool"
-    textExprValue True = T.pack "True"
-    textExprValue False = T.pack "False"
+    textExprTypeParen _ _ = "Bool"
+    textExprValueParen _ True = "True"
+    textExprValueParen _ False = "False"
 
 instance ExprType Text where
-    textExprType _ = T.pack "String"
-    textExprValue x = T.pack (show x)
+    textExprTypeParen _ _ = "String"
+    textExprValueParen _ x = T.pack (show x)
 
 instance ExprType Void where
-    textExprType _ = T.pack "Void"
-    textExprValue _ = T.pack "<void>"
+    textExprTypeParen _ _ = "Void"
+    textExprValueParen _ _ = "<void>"
 
 instance ExprType a => ExprType [ a ] where
-    textExprType _ = textExprTypeConstr1 @[] Proxy (textExprType @a Proxy)
-    textExprValue x = "[" <> T.intercalate ", " (map textExprValue x) <> "]"
+    textExprTypeParen p _ = textExprTypeConstr1 @[] p Proxy (\p' -> textExprTypeParen @a p' Proxy)
+    textExprValueParen _ x = "[" <> T.intercalate ", " (map textExprValue x) <> "]"
     matchTypeConstructor _ = TypeDeconstructor1 Proxy Proxy
 
     exprListUnpacker _ = Just $ ExprListUnpacker id (const Proxy)
 
 instance ExprTypeConstr1 [] where
-    textExprTypeConstr1 _ x = "[" <> x <> "]"
+    textExprTypeConstr1 _ _ x = "[" <> x False <> "]"
 
 instance ExprType a => ExprType (Maybe a) where
-    textExprType _ = textExprType @a Proxy <> "?"
-    textExprValue (Just x) = textExprValue x
-    textExprValue Nothing = "Nothing"
+    textExprTypeParen _ _ = textExprTypeParen @a True Proxy <> "?"
+    textExprValueParen p (Just x) = textExprValueParen p x
+    textExprValueParen _ Nothing = "Nothing"
 
 instance (ExprType a, ExprType b) => ExprType (Either a b) where
-    textExprType _ = textExprType @a Proxy <> "|" <> textExprType @b Proxy
-    textExprValue (Left x) = "Left " <> textExprValue x
-    textExprValue (Right x) = "Right " <> textExprValue x
+    textExprTypeParen p _ = textParen p $ textExprTypeParen @a True Proxy <> "|" <> textExprTypeParen @b True Proxy
+    textExprValueParen p (Left x) = textParen p $ "Left " <> textExprValueParen True x
+    textExprValueParen p (Right x) = textParen p $ "Right " <> textExprValueParen True x

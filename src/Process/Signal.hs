@@ -18,8 +18,8 @@ newtype Signal = Signal Posix.Signal
     deriving (Eq, Ord)
 
 instance ExprType Signal where
-    textExprType _ = "Signal"
-    textExprValue (Signal sig)
+    textExprTypeParen _ _ = "Signal"
+    textExprValueParen _ (Signal sig)
         | sig == Posix.sigHUP = "SIGHUP"
         | sig == Posix.sigINT = "SIGINT"
         | sig == Posix.sigQUIT = "SIGQUIT"
