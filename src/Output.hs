@@ -4,6 +4,7 @@ module Output (
     startOutput,
     resetOutputTime,
     getElapsedTime,
+    errLinePrint,
     outLine,
     outLineF,
     outPromptGetLine,
@@ -51,6 +52,7 @@ data OutputConfig = OutputConfig
 
 data OutputState = OutputState
     { outPrint :: TL.Text -> IO ()
+    , outErrPrint :: TL.Text -> IO ()
     , outHistory :: History
     , outLines :: [ Text ]
     , outErrLines :: [ Text ]
@@ -98,12 +100,14 @@ startOutput outStyle outUseColor = do
                     return id
                 | otherwise -> do
                     hSetEncoding stdout =<< mkTextEncoding (show enc <> "//TRANSLIT")
+                    hSetEncoding stderr =<< mkTextEncoding (show enc <> "//TRANSLIT")
                     return tlit
             Nothing -> do
                 return tlit
 
     outState <- newMVar OutputState
         { outPrint = TL.putStrLn . translit
+        , outErrPrint = TL.hPutStrLn stderr . translit
         , outHistory = emptyHistory
         , outLines = []
         , outErrLines = []
@@ -209,6 +213,11 @@ includeTestTime = \case
 
 ioWithOutput :: MonadOutput m => (Output -> IO a) -> m a
 ioWithOutput act = liftIO . act =<< getOutput
+
+errLinePrint :: Output -> Text -> IO ()
+errLinePrint out line = do
+    withMVar (outState out) $ \OutputState {..} -> do
+        outErrPrint $ TL.fromStrict line
 
 outLine :: MonadOutput m => OutputType -> Maybe Text -> Text -> m ()
 outLine otype prompt line = outLineF otype prompt (plainText line)

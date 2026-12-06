@@ -208,12 +208,12 @@ main = do
             | otherwise       = OutputStyleQuiet
     out <- startOutput outputStyle useColor
 
-    lm@LoadedModules {..} <- exitOnError =<< loadModules files
+    lm@LoadedModules {..} <- exitOnError out =<< loadModules files
 
     let tfSelect = if null otests then Nothing else Just otests
         tfExclude = optExclude opts
         tfilter = maybe mempty testFilterFromConfig config <> TestFilter {..}
-    tests <- exitOnError $ filterTests tfilter lm
+    tests <- exitOnError out $ filterTests tfilter lm
 
     tcpdump <- case optCmdlineTcpdump opts of
         TcpdumpAuto -> findExecutable "tcpdump"
@@ -256,14 +256,14 @@ main = do
 
     when (reportFailedCount > 0) exitFailure
 
-exitOnError :: Either CustomTestError a -> IO a
-exitOnError (Left err) = do
-    hPutStrLn stderr $ capitalize $ showCustomTestError err
+exitOnError :: Output -> Either CustomTestError a -> IO a
+exitOnError out (Left err) = do
+    errLinePrint out $ T.pack $ capitalize $ showCustomTestError err
     exitFailure
   where
     capitalize (c : cs) = toUpper c : cs
     capitalize [] = []
-exitOnError (Right x) = do
+exitOnError _ (Right x) = do
     return x
 
 foreign export ccall testerMain :: IO ()
